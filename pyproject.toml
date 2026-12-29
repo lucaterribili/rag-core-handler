@@ -21,6 +21,9 @@ dependencies = []
 
 [project.optional-dependencies]
 embed = ["fastembed==0.9.1"]
+entities = ["spacy>=3.8.21,<3.9", "huggingface_hub>=0.24"]
+qdrant = ["qdrant-client>=1.11,<2"]
+all = ["rag-core-handler[embed,entities,qdrant]"]
 dev = ["pytest>=8"]
 
 [project.urls]

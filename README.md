@@ -29,7 +29,7 @@ for c in chunks:
 ## Note
 
 - Il limite predefinito di 600 caratteri per chunk è tarato su un modello di embedding che legge circa 128 token (MiniLM multilingue): con un altro modello va rivisto (`max_chars`).
-- Un payload letto da Qdrant senza `schema_version` (collection indicizzate prima del campo) è la versione 1, di contenuto identico: `payload_schema_version`.
+- Un payload letto da Qdrant senza `schema_version` (collection indicizzate prima del campo) è la versione 0: forme diverse a seconda di chi indicizzava, in lettura ci si fida solo dei campi comuni (`payload_schema_version`).
 - Embedding, estrazione delle entità e accesso a Qdrant non sono ancora inclusi.
 
 ## Sviluppo

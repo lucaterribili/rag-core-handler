@@ -7,7 +7,7 @@ costruiscono gli stessi nomi, gli stessi id e lo stesso payload. Il formato è q
 import re
 import uuid
 from datetime import datetime, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Dict, Iterable, List, Mapping, Optional
 
 from rag_core_handler.chunking import RagChunk
 
@@ -15,7 +15,7 @@ from rag_core_handler.chunking import RagChunk
 SCHEMA_VERSION = 1
 
 # Campi del payload su cui Qdrant deve avere un indice keyword (ricerca per filtro).
-KEYWORD_INDEXES = ["domain_id", "domain_name", "document_id", "entity_types", "entity_values"]
+KEYWORD_INDEXES = ["domain_id", "domain_name", "document_id", "intent", "entity_types", "entity_values"]
 
 
 def collection_name(domain_name: Optional[str] = None, name: Optional[str] = None, domain_id: Any = None) -> str:
@@ -40,17 +40,20 @@ def build_payload(
     title: str,
     url: Optional[str],
     embedding_model: str,
-    entities: Iterable[Dict[str, str]] = (),
+    entities: Optional[Iterable[Dict[str, str]]] = None,
     subject_entities: Optional[Iterable[Dict[str, str]]] = None,
     indexed_at: Optional[str] = None,
+    extra: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """
     Payload di un chunk. `entities` sono tutte le menzioni del chunk; `subject_entities` quelle di cui il chunk parla
     (titolo e sezione): se mancano o sono vuote, `entity_values` ripiega su `entities`. Ogni entità è {"entity", "value"}.
+    Senza `entities` si usano quelle del chunk (`chunk.entities`, messe da Cognitor). `intent`, `intent_confidence` e `questions`
+    del chunk (None / vuoti se non ci sono) sono sempre nel payload; `extra` aggiunge campi del chiamante (es. cliente, tipo di contenuto).
     """
-    entities: List[Dict[str, str]] = list(entities)
+    entities: List[Dict[str, str]] = list(chunk.entities if entities is None else entities)
     about = list(subject_entities) if subject_entities is not None else []
-    return {
+    payload = {
         "schema_version": SCHEMA_VERSION,
         "document_id": str(document_id),
         "domain_id": str(domain_id),
@@ -67,9 +70,16 @@ def build_payload(
         "entities": entities,
         "entity_types": sorted({e["entity"] for e in entities}),
         "entity_values": sorted({e["value"] for e in (about or entities)}),
+        "intent": chunk.intent,
+        "intent_confidence": chunk.intent_confidence,
+        "questions": chunk.questions,
     }
+    if extra:
+        payload.update(extra)
+    return payload
 
 
 def payload_schema_version(payload: Dict[str, Any]) -> int:
-    """Versione del payload letto da Qdrant; senza il campo (collection indicizzate prima) è la 1, di contenuto identico."""
-    return int((payload or {}).get("schema_version", 1))
+    """Versione del payload letto da Qdrant. Senza il campo (collection indicizzate prima) è la 0: forme diverse a seconda di chi
+    indicizzava; in lettura ci si fida solo dei campi comuni (text, title, heading, url, document_id, entity_values)."""
+    return int((payload or {}).get("schema_version", 0))
