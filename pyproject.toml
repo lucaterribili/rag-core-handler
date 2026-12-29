@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rag-core-handler"
+version = "0.1.0"
+description = "Nucleo condiviso del RAG: chunking dei documenti, nomi delle collection, id dei punti e payload per Qdrant"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "lucaterribili" }]
+requires-python = ">=3.10"
+keywords = ["rag", "qdrant", "chunking", "markdown", "italiano"]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Natural Language :: Italian",
+  "Topic :: Text Processing :: General",
+]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=8"]
+
+[project.urls]
+Repository = "https://github.com/lucaterribili/rag-core-handler"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
