@@ -20,6 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.optional-dependencies]
+embed = ["fastembed==0.9.1"]
 dev = ["pytest>=8"]
 
 [project.urls]
@@ -27,6 +28,9 @@ Repository = "https://github.com/lucaterribili/rag-core-handler"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+rag_core_handler = ["data/*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
