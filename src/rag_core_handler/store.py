@@ -23,6 +23,7 @@ class Hit:
     score: float
     payload: Dict[str, Any]
     id: Any = None
+    collection: str = ""      # collection di provenienza (valorizzata da `search` e da `search_all`)
 
 
 def _models():
@@ -44,6 +45,18 @@ def create_client(url: str = "", host: str = "localhost", port: int = 6333, api_
 class QdrantStore:
     def __init__(self, client):
         self.client = client
+
+    def list_collections(self, vector_size: Optional[int] = None) -> List[str]:
+        """Nomi delle collection, in ordine alfabetico. Con `vector_size` solo quelle con vettori di quella dimensione
+        (le altre non sono interrogabili con lo stesso vettore)."""
+        names = sorted(c.name for c in self.client.get_collections().collections)
+        if vector_size is None:
+            return names
+        return [n for n in names if self._vector_size(n) == vector_size]
+
+    def _vector_size(self, name: str) -> Optional[int]:
+        vectors = self.client.get_collection(name).config.params.vectors
+        return getattr(vectors, "size", None)          # più vettori con nome: non è una collection del RAG
 
     def collection_exists(self, name: str) -> bool:
         return name in [c.name for c in self.client.get_collections().collections]
@@ -93,4 +106,21 @@ class QdrantStore:
         query_filter = models.Filter(must=must) if must else None
         result = self.client.query_points(collection_name=collection, query=list(vector), query_filter=query_filter,
                                           limit=limit, score_threshold=score_threshold, with_payload=True)
-        return [Hit(score=p.score, payload=p.payload or {}, id=p.id) for p in result.points]
+        return [Hit(score=p.score, payload=p.payload or {}, id=p.id, collection=collection) for p in result.points]
+
+    def search_all(self, vector: Sequence[float], limit: int = 10, score_threshold: Optional[float] = None,
+                   collections: Optional[Sequence[str]] = None, document_ids: Optional[Sequence[str]] = None,
+                   filters: Optional[Mapping[str, Any]] = None) -> List[Hit]:
+        """Cerca in più collection con lo stesso vettore e unisce i risultati per punteggio (i migliori `limit`).
+
+        Senza `collections` cerca in tutte quelle con vettori della dimensione di `vector`; ogni `Hit` dice da quale
+        collection viene. Una collection che non risponde si salta (con un avviso) e non blocca le altre."""
+        names = list(collections) if collections else self.list_collections(vector_size=len(vector))
+        hits: List[Hit] = []
+        for name in names:
+            try:
+                hits += self.search(name, vector, limit=limit, score_threshold=score_threshold, document_ids=document_ids, filters=filters)
+            except Exception as exc:
+                logger.warning("ricerca nella collection %s non riuscita: %s", name, exc)
+        hits.sort(key=lambda h: h.score, reverse=True)
+        return hits[:limit]
